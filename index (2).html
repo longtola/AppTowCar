@@ -1,0 +1,3115 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="referrer" content="origin" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ឡានអូស ឡានស្ទូច ២៤ម៉ោង • Rescue Dispatch</title>
+
+  <!-- Modern Khmer & Latin Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet 1.9.4 (Universal Mobile & PC Map Engine) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: rgba(255, 255, 255, 0.96);
+      --surface-solid: #ffffff;
+      --surface-subtle: #f8fafc;
+      --surface-muted: #f1f5f9;
+      --ink: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #94a3b8;
+      --line: rgba(15, 23, 42, 0.08);
+      --line-strong: rgba(15, 23, 42, 0.14);
+
+      --accent: #0f172a;
+      --sos: #ef4444;
+      --sos-dark: #dc2626;
+      --sos-soft: #fef2f2;
+      --amber: #f59e0b;
+      --amber-soft: #fffbeb;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --emerald-soft: #ecfdf5;
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+
+      --radius-xl: 26px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+
+      --shadow-float: 0 10px 30px -5px rgba(15, 23, 42, 0.10), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+      --shadow-sheet: 0 -12px 36px rgba(15, 23, 42, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Kantumruy Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: #ebe7de;
+      color: var(--ink);
+    }
+
+    /* Fullscreen Map Layer */
+    #osmMap, #offlineCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #offlineCanvas { touch-action: none; }
+
+    /* =========================================================
+       2026 FROSTED GLASS TOP BAR (AIRY & UNCLUTTERED)
+    ========================================================= */
+    .top-bar {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 14px;
+      right: 14px;
+      z-index: 800;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .glass-header {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow: var(--shadow-float);
+      border-radius: 22px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .map-pill {
+      border: 1px solid var(--line);
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: transform 0.15s ease;
+    }
+    .map-pill:active { transform: scale(0.95); }
+    .map-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+    .map-pill.offline {
+      background: var(--sos-soft);
+      color: var(--sos-dark);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+    .map-pill.offline .dot { background: var(--sos); }
+
+    /* Segmented Pill Control */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-muted);
+      padding: 3.5px;
+      border-radius: 13px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .seg-btn.active {
+      background: var(--surface-solid);
+      color: var(--ink);
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .pill-count {
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--sos);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .pill-count.show { display: inline-flex; }
+
+    /* Floating Status Pill */
+    .status-banner {
+      pointer-events: auto;
+      align-self: center;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #fff;
+      border-radius: 999px;
+      padding: 7px 15px;
+      box-shadow: var(--shadow-float);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .status-banner .sep { opacity: 0.35; }
+    .status-banner .hi { color: #fbbf24; font-weight: 700; }
+
+    /* =========================================================
+       MINIMAL FLOATING MAP BUTTONS (3 CLEAN PILLS)
+    ========================================================= */
+    .fab-rail {
+      position: fixed;
+      right: 14px;
+      top: 132px;
+      z-index: 750;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .fab {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-float);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      transition: transform 0.15s ease;
+    }
+    .fab:active { transform: scale(0.92); }
+    .fab.chat {
+      background: var(--ink);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .fab-dot {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--sos);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+    }
+    .fab-dot.show { display: flex; }
+
+    /* =========================================================
+       CLEAN BOTTOM SHEET (MOBILE) / FLOATING CARD (DESKTOP)
+    ========================================================= */
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 850;
+      background: var(--surface-solid);
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      box-shadow: var(--shadow-sheet);
+      max-height: 62dvh;
+      display: flex;
+      flex-direction: column;
+      transition: max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .sheet.collapsed { max-height: 78px; }
+
+    .sheet-grabber {
+      padding: 10px 18px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .grabber-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .grabber-bar {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+
+    .grabber-hint {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .sheet-min-btn {
+      border: none;
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .sheet-scroll {
+      padding: 4px 18px 22px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (min-width: 900px) {
+      .top-bar {
+        top: 18px;
+        left: 18px;
+        right: auto;
+        width: 410px;
+      }
+      .sheet {
+        top: 132px;
+        left: 18px;
+        right: auto;
+        bottom: 18px;
+        width: 410px;
+        max-height: none !important;
+        border-radius: 24px;
+        box-shadow: var(--shadow-float);
+        border: 1px solid var(--line);
+      }
+      .sheet-grabber { display: none; }
+      .sheet-scroll { padding-top: 18px; }
+      .fab-rail { top: 18px; right: 18px; }
+      .status-banner {
+        position: fixed;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+    }
+
+    /* =========================================================
+       CLEAN UI COMPONENTS
+    ========================================================= */
+    .pin-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+    .pin-meta { min-width: 0; }
+    .pin-meta small {
+      display: block;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+    .pin-meta strong {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      font-family: 'Inter', monospace;
+      margin-top: 1px;
+    }
+
+    .chip-action {
+      border: none;
+      background: var(--surface-solid);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .chip-action:active { transform: scale(0.96); }
+
+    /* Hero 1-Tap Request Button */
+    .btn-hero-sos {
+      border: none;
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      background: var(--sos);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 100%;
+      box-shadow: 0 10px 24px -4px rgba(239, 68, 68, 0.42);
+      transition: transform 0.14s ease, background 0.15s ease;
+    }
+    .btn-hero-sos:active { transform: scale(0.985); background: var(--sos-dark); }
+    .btn-hero-sos span.sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    /* Clean Quick-Action Row (Photo + Optional Details Toggle) */
+    .action-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .soft-pill-btn {
+      border: 1px solid var(--line-strong);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      border-radius: var(--radius-md);
+      padding: 11px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .soft-pill-btn:active { transform: scale(0.97); background: var(--surface-muted); }
+    .soft-pill-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    /* Photo Strip */
+    .photo-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .photo-strip::-webkit-scrollbar { display: none; }
+
+    .photo-thumb {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--line-strong);
+      cursor: pointer;
+      background: var(--ink);
+    }
+    .photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.8);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Expandable Optional Details Drawer */
+    .optional-drawer {
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: fadeSlide 0.2s ease;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .mini-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .service-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .srv-option {
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface-solid);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: all 0.15s ease;
+    }
+    .srv-option.selected {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fff;
+    }
+    .srv-option .ico { font-size: 20px; }
+    .srv-option strong { display: block; font-size: 12.5px; font-weight: 700; }
+    .srv-option small { display: block; font-size: 10px; opacity: 0.72; }
+
+    .problem-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .prob-pill {
+      border: 1px solid var(--line-strong);
+      background: var(--surface-solid);
+      color: var(--ink);
+      padding: 8px 10px;
+      border-radius: 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-align: left;
+      transition: all 0.15s ease;
+      line-height: 1.25;
+    }
+    .prob-pill.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .input-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .clean-input {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--line-strong);
+      border-radius: 11px;
+      font-size: 12.5px;
+      background: var(--surface-solid);
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .clean-input:focus { border-color: var(--ink); }
+
+    /* Standard Buttons */
+    .btn {
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: 100%;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); opacity: 0.92; }
+
+    .btn-dark { background: var(--ink); color: #fff; }
+    .btn-emerald {
+      background: var(--emerald-dark);
+      color: #fff;
+      box-shadow: 0 6px 18px -4px rgba(5, 150, 105, 0.4);
+    }
+    .btn-cobalt {
+      background: var(--cobalt);
+      color: #fff;
+      box-shadow: 0 6px 18px -4px rgba(37, 99, 235, 0.35);
+    }
+    .btn-ghost {
+      background: var(--surface-muted);
+      color: var(--ink);
+    }
+    .btn-danger-soft {
+      background: var(--sos-soft);
+      color: var(--sos-dark);
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Cambodia Plate Pill */
+    .plate-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #ffffff;
+      color: var(--ink);
+      border: 1.5px solid #1e3a8a;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .plate-tag::before {
+      content: '';
+      width: 3.5px;
+      height: 10px;
+      border-radius: 2px;
+      background: #1d4ed8;
+    }
+
+    /* =========================================================
+       2026 SOFT & MODERN WAITING RADAR STATE
+    ========================================================= */
+    .wait-stage-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .pulse-orb {
+      position: relative;
+      width: 92px;
+      height: 92px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pulse-wave {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.22);
+      animation: softPulse 2.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+    }
+    .pulse-wave.w2 { animation-delay: 0.75s; }
+    .pulse-wave.w3 { animation-delay: 1.5s; }
+
+    @keyframes softPulse {
+      0% { transform: scale(0.45); opacity: 0.9; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+
+    .orb-core {
+      position: relative;
+      z-index: 2;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 23px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+      animation: gentleBob 1.8s ease-in-out infinite;
+    }
+
+    @keyframes gentleBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .wait-heading {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dots {
+      display: inline-flex;
+      gap: 3px;
+    }
+    .dots i {
+      width: 4.5px;
+      height: 4.5px;
+      border-radius: 50%;
+      background: var(--amber);
+      display: inline-block;
+      animation: dotPop 1.2s infinite ease-in-out;
+    }
+    .dots i:nth-child(2) { animation-delay: 0.2s; }
+    .dots i:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes dotPop {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.35; }
+      40% { transform: scale(1.2); opacity: 1; }
+    }
+
+    .wait-desc {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+      max-width: 310px;
+    }
+
+    .wait-meta-box {
+      width: 100%;
+      background: var(--surface-solid);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      font-size: 12px;
+    }
+    .wait-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* =========================================================
+       CUSTOMER LIVE TRACKING CARD
+    ========================================================= */
+    .track-card {
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .progress-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .p-step {
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 9px;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .p-step.done { background: var(--emerald-dark); color: #fff; }
+    .p-step.now { background: var(--ink); color: #fff; }
+
+    .driver-card-mini {
+      background: var(--surface-solid);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid var(--line);
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .kpi {
+      background: var(--surface-solid);
+      border-radius: 12px;
+      padding: 9px 6px;
+      text-align: center;
+      border: 1px solid var(--line);
+    }
+    .kpi small { display: block; font-size: 10px; color: var(--ink-secondary); margin-bottom: 2px; }
+    .kpi strong { font-size: 14px; font-weight: 800; color: var(--ink); font-family: 'Inter', sans-serif; }
+
+    /* =========================================================
+       OWNER DISPATCH VIEW (CLEAN & STRUCTURED)
+    ========================================================= */
+    .owner-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .owner-head h2 { font-size: 14.5px; font-weight: 700; }
+
+    .state-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+      letter-spacing: 0.4px;
+    }
+    .state-tag.waiting { background: var(--amber-soft); color: #b45309; }
+    .state-tag.enroute { background: var(--emerald-soft); color: var(--emerald-dark); }
+    .state-tag.arrived { background: var(--cobalt-soft); color: var(--cobalt); }
+
+    .request-alert-card {
+      background: var(--sos-soft);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: var(--radius-lg);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .issue-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #fff;
+      color: var(--sos-dark);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .fleet-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .truck-row-card {
+      background: var(--surface-solid);
+      border: 1.5px solid var(--line-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: all 0.16s ease;
+    }
+    .truck-row-card.selected {
+      border-color: var(--cobalt);
+      background: var(--cobalt-soft);
+    }
+    .truck-row-card.assigned {
+      border-color: var(--emerald-dark);
+      background: var(--emerald-soft);
+    }
+
+    .truck-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .truck-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .truck-row-card.assigned .truck-avatar { background: var(--emerald-dark); }
+
+    .truck-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .truck-sub {
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .truck-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .fit-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald-dark);
+    }
+
+    .hidden { display: none !important; }
+
+    /* =========================================================
+       CLEAN CHAT SHEET
+    ========================================================= */
+    .chat-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(6px);
+      z-index: 1500;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .chat-box {
+      width: 100%;
+      max-width: 460px;
+      height: 76dvh;
+      background: var(--bg);
+      border-radius: 26px 26px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.18);
+      padding-bottom: env(safe-area-inset-bottom);
+      animation: riseUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (min-width: 900px) {
+      .chat-overlay {
+        align-items: center;
+        justify-content: flex-end;
+        padding: 20px;
+      }
+      .chat-box {
+        width: 390px;
+        height: 600px;
+        max-height: 88dvh;
+        border-radius: 24px;
+      }
+    }
+
+    @keyframes riseUp {
+      from { transform: translateY(30px); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .chat-top {
+      background: var(--surface-solid);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .chat-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bubble-wrap {
+      display: flex;
+      flex-direction: column;
+      max-width: 80%;
+    }
+    .bubble-wrap.mine { align-self: flex-end; align-items: flex-end; }
+    .bubble-wrap.theirs { align-self: flex-start; align-items: flex-start; }
+    .bubble-wrap.sys { align-self: center; align-items: center; max-width: 92%; }
+
+    .bubble {
+      padding: 10px 13px;
+      border-radius: 16px;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .bubble-wrap.mine .bubble {
+      background: var(--ink);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .bubble-wrap.theirs .bubble {
+      background: var(--surface-solid);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble-wrap.sys .bubble {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      text-align: center;
+    }
+
+    .chat-img {
+      display: block;
+      width: 100%;
+      max-width: 210px;
+      max-height: 200px;
+      object-fit: cover;
+      border-radius: 11px;
+      margin-top: 6px;
+      cursor: pointer;
+    }
+
+    .chat-loc {
+      margin-top: 6px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .bubble-wrap.theirs .chat-loc {
+      background: var(--cobalt-soft);
+      color: var(--cobalt);
+      font-weight: 600;
+    }
+
+    .quick-strip {
+      padding: 8px 12px 4px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      background: var(--surface-solid);
+      border-top: 1px solid var(--line);
+      scrollbar-width: none;
+    }
+    .quick-strip::-webkit-scrollbar { display: none; }
+
+    .q-chip {
+      border: 1px solid var(--line-strong);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .chat-form {
+      padding: 10px 12px 12px;
+      background: var(--surface-solid);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .icon-sq {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-subtle);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.92);
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      gap: 14px;
+    }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 80dvh;
+      border-radius: 16px;
+      object-fit: contain;
+    }
+
+    /* =========================================================
+       CLEAN LEAFLET MAP MARKERS
+    ========================================================= */
+    .leaflet-div-icon {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .pin-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -40%);
+    }
+
+    .cust-orb {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cust-ring {
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.34);
+      animation: pingRing 1.6s ease-out infinite;
+    }
+    .cust-dot {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--sos);
+      border: 3px solid #fff;
+      box-shadow: 0 3px 10px rgba(239, 68, 68, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    @keyframes pingRing {
+      0% { transform: scale(0.6); opacity: 0.95; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    .truck-orb {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2.5px solid #fff;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      transition: transform 0.2s ease;
+    }
+    .pin-stack.selected .truck-orb {
+      background: var(--cobalt);
+      transform: scale(1.1);
+    }
+    .pin-stack.assigned .truck-orb {
+      background: var(--emerald-dark);
+      transform: scale(1.14);
+    }
+
+    .pin-label {
+      margin-top: 3px;
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    }
+    .pin-label.sos {
+      color: var(--sos-dark);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .route-animated {
+      stroke-dasharray: 8, 8;
+      animation: dashMove 1s linear infinite;
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -16; }
+    }
+
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.72) !important;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 122px;
+      left: 50%;
+      transform: translate(-50%, -8px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 3500;
+      box-shadow: var(--shadow-float);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      max-width: 90%;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden Photo Inputs -->
+  <input id="reqCameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleRequestPhotoInput(event)" />
+  <input id="reqGalleryInput" type="file" accept="image/*" multiple class="hidden" onchange="handleRequestPhotoInput(event)" />
+  <input id="chatPhotoInput" type="file" accept="image/*" class="hidden" onchange="handleChatPhotoInput(event)" />
+
+  <!-- Map Layers -->
+  <div id="osmMap"></div>
+  <canvas id="offlineCanvas" class="hidden"></canvas>
+
+  <!-- Frosted Glass Top Bar -->
+  <div class="top-bar">
+    <div class="glass-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark">🚛</div>
+          <div class="brand-title">ឡានអូស ឡានស្ទូច ២៤ម៉ោង</div>
+        </div>
+        <button id="mapSourcePill" class="map-pill" type="button" onclick="cycleTileServer()">
+          <span class="dot"></span><span>OSM Live</span>
+        </button>
+      </div>
+
+      <div class="segmented">
+        <button id="tabCustomer" class="seg-btn active" onclick="setRole('customer')">
+          អតិថិជន <span id="custTabBadge" class="pill-count">0</span>
+        </button>
+        <button id="tabDriver" class="seg-btn" onclick="setRole('driver')">
+          ម្ចាស់ក្រុមហ៊ុន <span id="driverTabBadge" class="pill-count">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Live Trip Status -->
+    <div id="floatingEta" class="status-banner hidden">
+      <span id="floatStatusIcon">⏳</span>
+      <span id="floatText">កំពុងរង់ចាំឡានទទួល...</span>
+    </div>
+  </div>
+
+  <!-- Minimal Floating Action Rail (3 Clean Buttons) -->
+  <div class="fab-rail">
+    <button class="fab chat" title="ឆាតផ្ទាល់" onclick="openChat()">
+      💬
+      <span id="chatFabBadge" class="fab-dot">0</span>
+    </button>
+    <button class="fab" title="ទីតាំង GPS ខ្ញុំ" onclick="locateCustomerGPS()">🎯</button>
+    <button class="fab" title="មើលផែនទីទាំងមូល" onclick="fitAllMarkers()">🗺️</button>
+  </div>
+
+  <!-- Clean Bottom Sheet -->
+  <div id="bottomSheet" class="sheet">
+    <div class="sheet-grabber" onclick="cycleSheetHeight()">
+      <div class="grabber-center">
+        <div class="grabber-bar"></div>
+        <span class="grabber-hint">ចុចលើផែនទីដើម្បីដាក់ទីតាំង</span>
+      </div>
+      <button id="sheetToggleBtn" class="sheet-min-btn" type="button">ផែនទី</button>
+    </div>
+
+    <div class="sheet-scroll">
+      <!-- ==================== CUSTOMER VIEW ==================== -->
+      <div id="customerPanel" style="display:flex; flex-direction:column; gap:12px;">
+
+        <!-- Clean Default Customer Form -->
+        <div id="custFormSection" style="display:flex; flex-direction:column; gap:12px;">
+
+          <!-- Compact GPS Bar -->
+          <div class="pin-strip">
+            <div class="pin-meta">
+              <small>📍 ទីតាំង GPS របស់អ្នក</small>
+              <strong id="custCoordsText">11.55640, 104.92820</strong>
+            </div>
+            <button class="chip-action" type="button" onclick="locateCustomerGPS()">🎯 ចាប់ GPS</button>
+          </div>
+
+          <!-- Primary 1-Tap SOS Button (No Info Required) -->
+          <button id="btnQuickSOS" class="btn-hero-sos" type="button" onclick="sendQuickSOSRequest()">
+            <span>🆘 ហៅឡានភ្លាមៗ</span>
+            <span class="sub">ផ្ញើតែទីតាំង GPS មិនបាច់បំពេញព័ត៌មាន</span>
+          </button>
+
+          <!-- 2 Clean Optional Action Pills -->
+          <div class="action-pills">
+            <button class="soft-pill-btn" type="button" onclick="triggerRequestPhoto('camera')">
+              <span>📷</span><span id="photoPillLabel">ថតរូបស្ថានភាព</span>
+            </button>
+            <button id="btnToggleDetails" class="soft-pill-btn" type="button" onclick="toggleOptionalDetails()">
+              <span>📝</span><span>បំពេញព័ត៌មាន ▾</span>
+            </button>
+          </div>
+
+          <!-- Photo Thumbnails (Appears only when photos are added) -->
+          <div id="custPhotoPreviewStrip" class="photo-strip hidden"></div>
+
+          <!-- Expandable Optional Details Drawer (Starts Clean & Hidden) -->
+          <div id="optionalDetailsDrawer" class="optional-drawer hidden">
+            <div class="mini-label">
+              <span>ប្រភេទឡានសេវា</span>
+              <button type="button" style="border:none; background:none; color:var(--cobalt); font-size:11px; font-weight:700; cursor:pointer;" onclick="triggerRequestPhoto('gallery')">+ រើសរូបពីទូរស័ព្ទ</button>
+            </div>
+
+            <div class="service-pair">
+              <div id="srvTow" class="srv-option selected" onclick="selectService('tow')">
+                <span class="ico">🚗</span>
+                <div>
+                  <strong>ឡានអូស</strong>
+                  <small>ខូច / គាំងកង់</small>
+                </div>
+              </div>
+              <div id="srvCrane" class="srv-option" onclick="selectService('crane')">
+                <span class="ico">🏗️</span>
+                <div>
+                  <strong>ឡានស្ទូច</strong>
+                  <small>ក្រឡាប់ / ធ្លាក់ប្រឡាយ</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="mini-label"><span>បញ្ហារថយន្ត (ជ្រើសរើសបើចង់)</span></div>
+
+            <div class="problem-grid" id="issueChips">
+              <button class="prob-pill active" type="button" data-issue="គាំងកង់" onclick="pickIssue(this, 'គាំងកង់')">🔒 គាំងកង់</button>
+              <button class="prob-pill" type="button" data-issue="ក្រឡាប់ប៉ាស់ជើងឡើងលើ" onclick="pickIssue(this, 'ក្រឡាប់ប៉ាស់ជើងឡើងលើ')">🔄 ក្រឡាប់ប៉ាស់ជើងឡើងលើ</button>
+              <button class="prob-pill" type="button" data-issue="ឡានខូចម៉ាស៊ីន" onclick="pickIssue(this, 'ឡានខូចម៉ាស៊ីន')">🔧 ខូចម៉ាស៊ីន</button>
+              <button class="prob-pill" type="button" data-issue="បែកកង់ / គ្មានកង់សាគួរ" onclick="pickIssue(this, 'បែកកង់ / គ្មានកង់សាគួរ')">🛞 បែកកង់</button>
+              <button class="prob-pill" type="button" data-issue="ឡានធ្លាក់ប្រឡាយ ត្រូវការស្ទូច" onclick="pickIssue(this, 'ឡានធ្លាក់ប្រឡាយ ត្រូវការស្ទូច')">🏗️ ធ្លាក់ប្រឡាយ</button>
+              <button class="prob-pill" type="button" data-issue="គ្រោះថ្នាក់ចរាចរណ៍" onclick="pickIssue(this, 'គ្រោះថ្នាក់ចរាចរណ៍')">🚨 គ្រោះថ្នាក់ចរាចរណ៍</button>
+            </div>
+
+            <div class="input-pair">
+              <input id="custCarModel" class="clean-input" type="text" placeholder="ម៉ូដែលឡាន (ឧ. Prius)" />
+              <input id="custPlate" class="clean-input" type="text" placeholder="ស្លាកលេខ (ឧ. 2AX-8899)" />
+            </div>
+
+            <div class="input-pair">
+              <input id="custPhone" class="clean-input" type="tel" placeholder="លេខទូរស័ព្ទ (012...)" />
+              <input id="custNote" class="clean-input" type="text" placeholder="ទីតាំងសម្គាល់..." />
+            </div>
+
+            <button id="btnPing" class="btn btn-dark" type="button" onclick="sendDetailedSOSRequest()">
+              📩 ផ្ញើសំណើ និងព័ត៌មាន
+            </button>
+          </div>
+        </div>
+
+        <!-- WAITING FOR TRUCK ACCEPTANCE ANIMATION -->
+        <div id="custWaitingBox" class="wait-stage-card hidden">
+          <div class="pulse-orb">
+            <div class="pulse-wave"></div>
+            <div class="pulse-wave w2"></div>
+            <div class="pulse-wave w3"></div>
+            <div class="orb-core">🚛</div>
+          </div>
+
+          <div class="wait-heading">
+            <span>កំពុងរង់ចាំឡានទទួលសំណើ</span>
+            <span class="dots"><i></i><i></i><i></i></span>
+          </div>
+
+          <div id="waitingSubText" class="wait-desc">
+            បានផ្ញើទីតាំងទៅក្រុមហ៊ុនហើយ ម្ចាស់ក្រុមហ៊ុនកំពុងជ្រើសរើសឡានចេញទៅជួយអ្នក។
+          </div>
+
+          <div id="waitingSummary" class="wait-meta-box"></div>
+
+          <div class="action-pills" style="width:100%;">
+            <button class="soft-pill-btn" type="button" onclick="triggerRequestPhoto('camera')">📷 ថតរូបបន្ថែម</button>
+            <button class="soft-pill-btn" type="button" onclick="toggleWaitEditBox()">✏️ បន្ថែមព័ត៌មាន</button>
+          </div>
+
+          <div id="waitEditBox" class="optional-drawer hidden" style="width:100%; text-align:left;">
+            <div class="input-pair">
+              <input id="editCarModel" class="clean-input" type="text" placeholder="ម៉ូដែលឡាន..." />
+              <input id="editPlate" class="clean-input" type="text" placeholder="ស្លាកលេខ..." />
+            </div>
+            <div class="input-pair">
+              <input id="editPhone" class="clean-input" type="tel" placeholder="លេខទូរស័ព្ទ..." />
+              <input id="editNote" class="clean-input" type="text" placeholder="ទីតាំងសម្គាល់..." />
+            </div>
+            <button class="btn btn-emerald" style="padding:10px; font-size:12px;" type="button" onclick="saveOptionalInfoWhileWaiting()">
+              💾 រក្សាទុកព័ត៌មាន
+            </button>
+          </div>
+
+          <button class="btn" style="background:var(--amber-soft); color:#b45309; padding:10px; font-size:12px;" type="button" onclick="setRole('driver')">
+            👑 សាកល្បងចូលផ្ទាំងម្ចាស់ក្រុមហ៊ុន ដើម្បីរើសឡាន ↗
+          </button>
+
+          <div class="btn-row" style="width:100%;">
+            <button class="btn btn-cobalt" style="padding:11px; font-size:12.5px;" type="button" onclick="openChat()">
+              💬 ឆាត <span id="waitChatBadge" class="pill-count">0</span>
+            </button>
+            <button class="btn btn-danger-soft" style="padding:11px; font-size:12.5px;" type="button" onclick="cancelRequest()">
+              បោះបង់
+            </button>
+          </div>
+        </div>
+
+        <!-- ACTIVE CUSTOMER TRACKING CARD -->
+        <div id="custTrackingBox" class="track-card hidden">
+          <div class="progress-pills">
+            <div id="step1" class="p-step done">1. បានផ្ញើ</div>
+            <div id="step2" class="p-step">2. កំពុងមក</div>
+            <div id="step3" class="p-step">3. មកដល់</div>
+          </div>
+
+          <div>
+            <strong id="custStatusTitle" style="font-size:13.5px; color:#065f46;">🚚 ឡានកំពុងធ្វើដំណើរមករកអ្នក!</strong>
+            <div id="custStatusSub" style="font-size:12px; color:#334155; margin-top:2px;">កំពុងតាមដានផ្ទាល់លើផែនទី</div>
+          </div>
+
+          <div id="assignedTruckInfo" class="driver-card-mini"></div>
+
+          <div class="kpi-row">
+            <div class="kpi"><small>ចម្ងាយ</small><strong id="custDist">-- km</strong></div>
+            <div class="kpi"><small>ពេលដល់</small><strong id="custEta">-- min</strong></div>
+            <div class="kpi"><small>ល្បឿន</small><strong id="custSpeed">0 km/h</strong></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-cobalt" style="padding:11px; font-size:12.5px;" type="button" onclick="openChat()">
+              💬 ឆាត / រូបភាព <span id="trackChatBadge" class="pill-count">0</span>
+            </button>
+            <button class="btn btn-ghost" style="padding:11px; font-size:12.5px;" type="button" onclick="sendSMSFallback()">
+              📩 SMS GPS
+            </button>
+          </div>
+
+          <button class="btn btn-danger-soft" style="padding:9px; font-size:12px;" type="button" onclick="cancelRequest()">
+            បញ្ចប់ / បោះបង់សំណើ
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== OWNER DISPATCH VIEW ==================== -->
+      <div id="driverPanel" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="owner-head">
+          <h2>👑 គ្រប់គ្រងឡានសេវា</h2>
+          <span id="driverStatusPill" class="state-tag">IDLE</span>
+        </div>
+
+        <div id="noJobBox" class="pin-strip" style="flex-direction:column; align-items:stretch; gap:10px;">
+          <div style="font-size:12.5px; color:var(--ink-secondary); line-height:1.5;">
+            មិនទាន់មានអតិថិជនហៅសេវាទេ។ ឡានទាំង <strong>៤ គ្រឿង</strong> កំពុងប្រចាំការលើផែនទី។
+          </div>
+          <button class="btn btn-ghost" style="padding:10px; font-size:12.5px;" type="button" onclick="openChat()">
+            💬 បើកប្រអប់ឆាត <span id="drvIdleChatBadge" class="pill-count">0</span>
+          </button>
+        </div>
+
+        <!-- Incoming Request Card -->
+        <div id="activeJobBox" class="request-alert-card hidden">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <strong id="ownerJobHeader" style="color:var(--sos-dark); font-size:13.5px;">🚨 មានសំណើថ្មី!</strong>
+            <a id="callCustLink" href="tel:" class="chip-action" style="background:var(--sos); color:#fff; border:none; text-decoration:none;">📞 តេ</a>
+            <button id="askCustChatBtn" class="chip-action hidden" style="background:var(--cobalt); color:#fff; border:none;" type="button" onclick="openChat()">💬 ឆាតសួរ</button>
+          </div>
+
+          <div id="jobDetails" style="display:flex; flex-direction:column; gap:5px; font-size:12.5px;"></div>
+
+          <div id="ownerPhotoGallery" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
+            <small style="font-size:11px; font-weight:700; color:var(--sos-dark);">📸 រូបភាពពីអតិថិជន (ចុចពង្រីក):</small>
+            <div id="ownerPhotoStrip" class="photo-strip"></div>
+          </div>
+
+          <div id="ownerActiveMetrics" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="kpi-row">
+              <div class="kpi"><small>ចម្ងាយ</small><strong id="drvDist">-- km</strong></div>
+              <div class="kpi"><small>ពេលដល់</small><strong id="drvEta">-- min</strong></div>
+              <div class="kpi"><small>ល្បឿន</small><strong id="drvSpeed">0 km/h</strong></div>
+            </div>
+
+            <div class="btn-row">
+              <button id="btnRealGPS" class="btn btn-dark" style="padding:10px; font-size:12px;" type="button" onclick="toggleRealDriverGPS()">
+                📡 GPS ពិត
+              </button>
+              <button class="btn btn-ghost" style="padding:10px; font-size:12px;" type="button" onclick="openExternalNav()">
+                🧭 នាំផ្លូវ
+              </button>
+            </div>
+          </div>
+
+          <button class="btn btn-cobalt" style="padding:10px; font-size:12.5px;" type="button" onclick="openChat()">
+            💬 ឆាតជាមួយអតិថិជន <span id="drvActiveChatBadge" class="pill-count">0</span>
+          </button>
+        </div>
+
+        <div class="mini-label">
+          <span>ជ្រើសរើសឡានទៅជួយ (4 គ្រឿង)</span>
+          <button type="button" style="border:none; background:none; color:var(--ink-muted); font-size:11px; font-weight:700; cursor:pointer;" onclick="resetDemo()">↻ Reset</button>
+        </div>
+
+        <div id="fleetList" class="fleet-stack"></div>
+
+        <button id="btnDispatchTruck" class="btn btn-emerald hidden" type="button" onclick="dispatchSelectedTruck()">
+          ✅ បញ្ជូនឡាននេះទៅជួយ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Live Chat Modal -->
+  <div id="chatBackdrop" class="chat-overlay hidden" onclick="handleChatBackdropClick(event)">
+    <div class="chat-box">
+      <div class="chat-top">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <div id="chatAvatar" style="width:36px; height:36px; border-radius:11px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; font-size:18px;">🚚</div>
+          <div>
+            <h3 id="chatTitle" style="font-size:14px; font-weight:700;">ជជែកជាមួយក្រុមហ៊ុន</h3>
+            <small id="chatSubtitle" style="font-size:11px; color:var(--ink-secondary);">តភ្ជាប់ផ្ទាល់ ២៤ម៉ោង</small>
+          </div>
+        </div>
+        <button class="icon-sq" type="button" onclick="closeChat()">✕</button>
+      </div>
+
+      <div id="chatMessages" class="chat-feed"></div>
+
+      <div id="chatQuickReplies" class="quick-strip"></div>
+
+      <form class="chat-form" onsubmit="handleChatSubmit(event)">
+        <button class="icon-sq" type="button" title="ផ្ញើរូបភាព" onclick="triggerChatPhoto()">📷</button>
+        <button class="icon-sq" type="button" title="ផ្ញើ GPS" onclick="sendLocationInChat()">📍</button>
+        <input id="chatInput" class="clean-input" type="text" placeholder="សរសេរសារ..." autocomplete="off" />
+        <button class="btn btn-dark" style="width:44px; padding:10px;" type="submit">➤</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fullscreen Photo Lightbox -->
+  <div id="lightbox" class="lightbox hidden" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="Photo" onclick="event.stopPropagation()" />
+    <button class="chip-action" type="button" onclick="closeLightbox()">✕ បិទរូបភាព</button>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================================================
+    // 1. MULTI-TRUCK FLEET & STATE
+    // =========================================================
+    const STORAGE_KEY = 'kh_tow_clean2026_v1';
+    const MAX_REQUEST_PHOTOS = 3;
+    let channel = null;
+    try {
+      if ('BroadcastChannel' in window) channel = new BroadcastChannel('kh_tow_clean2026_ch1');
+    } catch (e) {}
+
+    function getTimeStr() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function createDefaultFleet() {
+      return [
+        {
+          id: 't1',
+          plate: 'ភ្នំពេញ 3A-8811',
+          name: 'ឡានស្ទូចធំ ១០តោន',
+          specialty: 'ក្រឡាប់ / ធ្លាក់ប្រឡាយ',
+          icon: '🏗️',
+          station: 'សែនសុខ',
+          driverName: 'បង សុខា',
+          driverPhone: '012 331 188',
+          handles: ['ក្រឡាប់ប៉ាស់ជើងឡើងលើ', 'ឡានធ្លាក់ប្រឡាយ ត្រូវការស្ទូច', 'គ្រោះថ្នាក់ចរាចរណ៍'],
+          lat: 11.5955,
+          lng: 104.8810,
+          speedKmh: 0
+        },
+        {
+          id: 't2',
+          plate: 'ភ្នំពេញ 3B-4520',
+          name: 'ឡានអូសរាប + កង់រុញ',
+          specialty: 'គាំងកង់ / ឡានទាប',
+          icon: '🛻',
+          station: 'ទួលគោក',
+          driverName: 'បង ដារ៉ា',
+          driverPhone: '017 445 200',
+          handles: ['គាំងកង់', 'ឡានខូចម៉ាស៊ីន', 'បែកកង់ / គ្មានកង់សាគួរ'],
+          lat: 11.5730,
+          lng: 104.8990,
+          speedKmh: 0
+        },
+        {
+          id: 't3',
+          plate: 'កណ្តាល 3C-7709',
+          name: 'ឡានអូសរហ័ស ២៤ម៉ោង',
+          specialty: 'ខូចម៉ាស៊ីន / បែកកង់',
+          icon: '🚚',
+          station: 'តាខ្មៅ',
+          driverName: 'បង វាសនា',
+          driverPhone: '010 770 909',
+          handles: ['ឡានខូចម៉ាស៊ីន', 'បែកកង់ / គ្មានកង់សាគួរ', 'គាំងកង់'],
+          lat: 11.4833,
+          lng: 104.9460,
+          speedKmh: 0
+        },
+        {
+          id: 't4',
+          plate: 'ភ្នំពេញ 3D-2095',
+          name: 'ឡានស្ទូច & អូស ២ក្នុង១',
+          specialty: 'ក្រឡាប់ + គាំងកង់',
+          icon: '🚛',
+          station: 'ច្បារអំពៅ',
+          driverName: 'បង រដ្ឋា',
+          driverPhone: '096 209 5555',
+          handles: ['ក្រឡាប់ប៉ាស់ជើងឡើងលើ', 'គាំងកង់', 'គ្រោះថ្នាក់ចរាចរណ៍', 'ឡានធ្លាក់ប្រឡាយ ត្រូវការស្ទូច'],
+          lat: 11.5295,
+          lng: 104.9670,
+          speedKmh: 0
+        }
+      ];
+    }
+
+    function createDefaultState() {
+      return {
+        customer: {
+          lat: 11.5564,
+          lng: 104.9282,
+          service: 'tow',
+          problem: 'គាំងកង់',
+          quickMode: false,
+          carModel: '',
+          carPlate: '',
+          phone: '',
+          note: '',
+          photos: [],
+          active: false
+        },
+        dispatch: {
+          selectedTruckId: 't2',
+          assignedTruckId: null,
+          status: 'idle'
+        },
+        trucks: createDefaultFleet(),
+        chat: {
+          messages: [
+            {
+              id: 'sys-1',
+              sender: 'system',
+              text: 'សូមស្វាគមន៍! អាចឆាត ផ្ញើរូបភាពស្ថានភាព និងផ្ញើទីតាំង GPS នៅទីនេះបាន។',
+              time: getTimeStr()
+            }
+          ],
+          unreadForCustomer: 0,
+          unreadForDriver: 0
+        }
+      };
+    }
+
+    let state = createDefaultState();
+    let currentRole = 'customer';
+    let sheetMode = 'mid';
+    let detailsExpanded = false;
+    let chatOpen = false;
+    let simTimer = null;
+    let driverWatchId = null;
+
+    // =========================================================
+    // 2. PHOTO COMPRESSION & LIGHTBOX
+    // =========================================================
+    function compressImageFile(file, maxSide = 820, quality = 0.68) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('read_error'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('img_error'));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w >= h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+              else { w = Math.round((w * maxSide) / h); h = maxSide; }
+            }
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, w);
+            c.height = Math.max(1, h);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            try { resolve(c.toDataURL('image/jpeg', quality)); }
+            catch (err) { reject(err); }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function triggerRequestPhoto(mode) {
+      if ((state.customer.photos || []).length >= MAX_REQUEST_PHOTOS) {
+        return showToast(`អាចផ្ញើរូបភាពបានច្រើនបំផុត ${MAX_REQUEST_PHOTOS} សន្លឹក`);
+      }
+      const el = document.getElementById(mode === 'camera' ? 'reqCameraInput' : 'reqGalleryInput');
+      el.value = '';
+      el.click();
+    }
+
+    async function handleRequestPhotoInput(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (!Array.isArray(state.customer.photos)) state.customer.photos = [];
+
+      const slotsLeft = MAX_REQUEST_PHOTOS - state.customer.photos.length;
+      const toProcess = files.slice(0, slotsLeft);
+      if (!toProcess.length) return;
+
+      showToast('📸 កំពុងរៀបចំរូបភាព...');
+      let added = 0;
+      for (const f of toProcess) {
+        try {
+          const url = await compressImageFile(f, 820, 0.68);
+          state.customer.photos.push(url);
+          added++;
+        } catch (err) {}
+      }
+
+      if (added > 0) {
+        if (state.customer.active) {
+          state.chat.messages.push({
+            id: 'm-rph-' + Date.now(),
+            sender: 'customer',
+            text: `📸 បានផ្ញើរូបភាពស្ថានភាព (${added} សន្លឹក)`,
+            photo: state.customer.photos[state.customer.photos.length - 1],
+            time: getTimeStr()
+          });
+          state.chat.unreadForDriver += 1;
+        }
+        saveAndBroadcast();
+        showToast(`✅ បានបន្ថែមរូបភាព ${added} សន្លឹក`);
+      }
+    }
+
+    function removeRequestPhoto(index, event) {
+      if (event) event.stopPropagation();
+      if (!Array.isArray(state.customer.photos)) return;
+      state.customer.photos.splice(index, 1);
+      saveAndBroadcast();
+    }
+
+    function triggerChatPhoto() {
+      const el = document.getElementById('chatPhotoInput');
+      el.value = '';
+      el.click();
+    }
+
+    async function handleChatPhotoInput(e) {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      try {
+        const url = await compressImageFile(file, 820, 0.68);
+        const caption = currentRole === 'customer' ? '📸 រូបភាពស្ថានភាពរថយន្ត' : '📸 រូបភាពពីក្រុមហ៊ុន';
+        sendChatMessage(caption, null, url);
+        showToast('✅ បានផ្ញើរូបភាពចូលឆាត');
+      } catch (err) {
+        showToast('⚠️ មិនអាចផ្ញើរូបភាពបានទេ');
+      }
+    }
+
+    function openLightbox(src) {
+      if (!src) return;
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.add('hidden');
+      document.getElementById('lightboxImg').src = '';
+    }
+
+    // =========================================================
+    // 3. MULTI-SERVER LEAFLET OSM + OFFLINE FALLBACK ENGINE
+    // =========================================================
+    const TILE_PROVIDERS = [
+      {
+        id: 'osm_hot',
+        label: 'OSM Live',
+        url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+        options: { maxZoom: 19, subdomains: 'abc', attribution: '&copy; OpenStreetMap' }
+      },
+      {
+        id: 'esri_street',
+        label: 'Street Map',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        options: { maxZoom: 19, attribution: '&copy; Esri &amp; OSM' }
+      },
+      {
+        id: 'osm_de',
+        label: 'OSM Mirror',
+        url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+        options: { maxZoom: 18, attribution: '&copy; OpenStreetMap' }
+      }
+    ];
+
+    let osmMap = null;
+    let activeTileLayer = null;
+    let tileProviderIdx = 0;
+    let tileErrorCount = 0;
+    let usingOfflineCanvas = false;
+
+    let custMarker = null;
+    let truckMarkers = {};
+    let routeShadow = null;
+    let routeLine = null;
+    let lastCustMarkerKey = '';
+    let lastTruckMarkerKeys = {};
+
+    const offlineCanvas = document.getElementById('offlineCanvas');
+    const ctx = offlineCanvas.getContext('2d');
+    let offlineCenter = { lat: 11.545, lng: 104.925 };
+    let offlineScale = 2400;
+
+    function getTruckById(id) {
+      return (state.trucks || []).find(t => t.id === id) || null;
+    }
+
+    function getActiveOrSelectedTruck() {
+      return getTruckById(state.dispatch.assignedTruckId) || getTruckById(state.dispatch.selectedTruckId) || state.trucks[0];
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.customer && parsed.dispatch && Array.isArray(parsed.trucks) && parsed.chat) {
+            if (!Array.isArray(parsed.customer.photos)) parsed.customer.photos = [];
+            state = parsed;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function persistStateSafely() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        if (state.chat && Array.isArray(state.chat.messages)) {
+          for (const m of state.chat.messages) {
+            if (m.photo) {
+              delete m.photo;
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return; } catch (e2) {}
+            }
+          }
+        }
+      }
+    }
+
+    function saveAndBroadcast(broadcast = true) {
+      persistStateSafely();
+      if (broadcast) {
+        try { if (channel) channel.postMessage(state); } catch (e) {}
+      }
+      renderUI();
+      updateMapMarkers();
+      if (chatOpen) renderChatMessages();
+    }
+
+    if (channel) {
+      channel.onmessage = (e) => {
+        state = e.data;
+        if (chatOpen) clearUnreadForCurrentRole(false);
+        renderUI();
+        updateMapMarkers();
+        if (chatOpen) renderChatMessages();
+      };
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        state = JSON.parse(e.newValue);
+        if (chatOpen) clearUnreadForCurrentRole(false);
+        renderUI();
+        updateMapMarkers();
+        if (chatOpen) renderChatMessages();
+      }
+    });
+
+    function calcDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    function pickBestRecommendedTruckId(problem, isQuickMode = false) {
+      const cLat = state.customer.lat;
+      const cLng = state.customer.lng;
+      const matches = (!isQuickMode && problem)
+        ? state.trucks.filter(t => t.handles.includes(problem))
+        : [];
+      const pool = matches.length ? matches : state.trucks;
+      let best = pool[0];
+      let bestDist = Infinity;
+      pool.forEach(t => {
+        const d = calcDistanceKm(t.lat, t.lng, cLat, cLng);
+        if (d < bestDist) { bestDist = d; best = t; }
+      });
+      return best ? best.id : state.trucks[0].id;
+    }
+
+    // =========================================================
+    // 4. MAP INITIALIZATION & CLEAN MARKERS
+    // =========================================================
+    function initMap() {
+      if (typeof L === 'undefined' || !navigator.onLine) {
+        enableOfflineMap('📴 បើក Offline Map');
+        return;
+      }
+
+      osmMap = L.map('osmMap', { zoomControl: false, tap: true }).setView([11.545, 104.925], 12);
+      osmMap.on('click', (e) => setCustomerLocation(e.latlng.lat, e.latlng.lng));
+
+      applyTileProvider(0, false);
+      updateMapMarkers();
+      setTimeout(() => {
+        if (osmMap) { osmMap.invalidateSize(); fitAllMarkers(); }
+      }, 200);
+    }
+
+    function applyTileProvider(idx, announce = true) {
+      if (!osmMap) { enableOfflineMap(); return; }
+      usingOfflineCanvas = false;
+      document.getElementById('osmMap').classList.remove('hidden');
+      offlineCanvas.classList.add('hidden');
+
+      tileProviderIdx = idx;
+      tileErrorCount = 0;
+      const provider = TILE_PROVIDERS[idx];
+      if (activeTileLayer) osmMap.removeLayer(activeTileLayer);
+
+      const pill = document.getElementById('mapSourcePill');
+      pill.innerHTML = `<span class="dot"></span><span>${provider.label}</span>`;
+      pill.classList.remove('offline');
+
+      activeTileLayer = L.tileLayer(provider.url, provider.options).addTo(osmMap);
+
+      activeTileLayer.on('tileerror', () => {
+        tileErrorCount++;
+        if (tileErrorCount === 5) {
+          if (tileProviderIdx + 1 < TILE_PROVIDERS.length) {
+            applyTileProvider(tileProviderIdx + 1, false);
+          } else {
+            enableOfflineMap('📴 បើក Offline Map');
+          }
+        }
+      });
+
+      if (announce) showToast(`ផែនទី: ${provider.label}`);
+      setTimeout(() => osmMap.invalidateSize(), 100);
+    }
+
+    function cycleTileServer() {
+      if (typeof L === 'undefined' || !osmMap) { enableOfflineMap('📴 Offline Map'); return; }
+      if (usingOfflineCanvas) applyTileProvider(0, true);
+      else if (tileProviderIdx + 1 < TILE_PROVIDERS.length) applyTileProvider(tileProviderIdx + 1, true);
+      else enableOfflineMap('📴 Offline Map');
+    }
+
+    function enableOfflineMap(toastMsg) {
+      usingOfflineCanvas = true;
+      document.getElementById('osmMap').classList.add('hidden');
+      offlineCanvas.classList.remove('hidden');
+      const pill = document.getElementById('mapSourcePill');
+      pill.innerHTML = `<span class="dot"></span><span>Offline</span>`;
+      pill.classList.add('offline');
+      resizeOfflineCanvas();
+      drawOfflineMap();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function createCustomerDivIcon(isActive, plateText, photoCount) {
+      const cleanPlate = (plateText || '').trim();
+      let tag = cleanPlate ? cleanPlate : (isActive ? 'SOS' : 'ទីតាំងអ្នក');
+      if (photoCount > 0) tag += ` 📸${photoCount}`;
+
+      return L.divIcon({
+        html: `
+          <div class="pin-stack">
+            <div class="cust-orb">
+              ${isActive ? '<div class="cust-ring"></div>' : ''}
+              <div class="cust-dot">📍</div>
+            </div>
+            <div class="pin-label ${isActive ? 'sos' : ''}">${escapeHtml(tag)}</div>
+          </div>
+        `,
+        className: 'leaflet-div-icon',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+    }
+
+    function createTruckDivIcon(truck, modeClass) {
+      return L.divIcon({
+        html: `
+          <div class="pin-stack ${modeClass}">
+            <div class="truck-orb">${truck.icon}</div>
+            <div class="pin-label">${escapeHtml(truck.plate)}</div>
+          </div>
+        `,
+        className: 'leaflet-div-icon',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+    }
+
+    function updateMapMarkers() {
+      if (usingOfflineCanvas) { drawOfflineMap(); return; }
+      if (!osmMap) return;
+
+      const cPos = [state.customer.lat, state.customer.lng];
+      const pCount = (state.customer.photos || []).length;
+      const custKey = `${state.customer.active}|${state.customer.carPlate}|${pCount}`;
+
+      if (!custMarker) {
+        custMarker = L.marker(cPos, {
+          icon: createCustomerDivIcon(state.customer.active, state.customer.carPlate, pCount),
+          zIndexOffset: 600
+        }).addTo(osmMap);
+        lastCustMarkerKey = custKey;
+      } else {
+        custMarker.setLatLng(cPos);
+        if (lastCustMarkerKey !== custKey) {
+          custMarker.setIcon(createCustomerDivIcon(state.customer.active, state.customer.carPlate, pCount));
+          lastCustMarkerKey = custKey;
+        }
+      }
+
+      const assignedId = state.dispatch.assignedTruckId;
+      const selectedId = state.dispatch.selectedTruckId;
+
+      state.trucks.forEach(truck => {
+        // Hide unassigned trucks once one is dispatched to keep the map super clean
+        if (assignedId && truck.id !== assignedId) {
+          if (truckMarkers[truck.id]) {
+            osmMap.removeLayer(truckMarkers[truck.id]);
+            delete truckMarkers[truck.id];
+            delete lastTruckMarkerKeys[truck.id];
+          }
+          return;
+        }
+
+        let modeClass = '';
+        if (assignedId === truck.id) modeClass = 'assigned';
+        else if (truck.id === selectedId) modeClass = 'selected';
+
+        const tPos = [truck.lat, truck.lng];
+        const tKey = `${modeClass}|${truck.plate}`;
+
+        if (!truckMarkers[truck.id]) {
+          const m = L.marker(tPos, {
+            icon: createTruckDivIcon(truck, modeClass),
+            zIndexOffset: truck.id === assignedId ? 700 : 500
+          }).addTo(osmMap);
+
+          m.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            selectTruckForDispatch(truck.id, true);
+          });
+
+          truckMarkers[truck.id] = m;
+          lastTruckMarkerKeys[truck.id] = tKey;
+        } else {
+          truckMarkers[truck.id].setLatLng(tPos);
+          if (lastTruckMarkerKeys[truck.id] !== tKey) {
+            truckMarkers[truck.id].setIcon(createTruckDivIcon(truck, modeClass));
+            truckMarkers[truck.id].setZIndexOffset(truck.id === assignedId ? 700 : 500);
+            lastTruckMarkerKeys[truck.id] = tKey;
+          }
+        }
+      });
+
+      if (routeShadow) { osmMap.removeLayer(routeShadow); routeShadow = null; }
+      if (routeLine) { osmMap.removeLayer(routeLine); routeLine = null; }
+
+      const assigned = getTruckById(assignedId);
+      const selected = getTruckById(selectedId);
+      const targetTruck = assigned || (state.customer.active ? selected : null);
+
+      if (targetTruck) {
+        const linePts = [[targetTruck.lat, targetTruck.lng], cPos];
+        routeShadow = L.polyline(linePts, {
+          color: '#0f172a',
+          weight: 6,
+          opacity: 0.14,
+          lineCap: 'round'
+        }).addTo(osmMap);
+
+        routeLine = L.polyline(linePts, {
+          color: assigned ? '#10b981' : '#2563eb',
+          weight: 3.5,
+          opacity: 0.9,
+          dashArray: '8, 8',
+          className: state.dispatch.status === 'enroute' ? 'route-animated' : '',
+          lineCap: 'round'
+        }).addTo(osmMap);
+      }
+    }
+
+    function fitAllMarkers() {
+      if (usingOfflineCanvas) {
+        offlineCenter = { lat: state.customer.lat, lng: state.customer.lng };
+        drawOfflineMap();
+        return;
+      }
+      if (!osmMap) return;
+      const pts = [[state.customer.lat, state.customer.lng]];
+      const assigned = getTruckById(state.dispatch.assignedTruckId);
+      if (assigned) pts.push([assigned.lat, assigned.lng]);
+      else state.trucks.forEach(t => pts.push([t.lat, t.lng]));
+
+      const bounds = L.latLngBounds(pts);
+      const isDesktop = window.innerWidth >= 900;
+      osmMap.fitBounds(bounds, {
+        paddingTopLeft: isDesktop ? [440, 80] : [40, 145],
+        paddingBottomRight: isDesktop ? [60, 60] : [55, sheetMode === 'collapsed' ? 100 : 320],
+        maxZoom: 15
+      });
+    }
+
+    function focusMapOnPoint(lat, lng) {
+      closeChat();
+      if (sheetMode !== 'collapsed' && window.innerWidth < 900) cycleSheetHeight();
+      if (usingOfflineCanvas) { offlineCenter = { lat, lng }; drawOfflineMap(); }
+      else if (osmMap) osmMap.setView([lat, lng], 16, { animate: true });
+      showToast('📍 បានបង្ហាញទីតាំងលើផែនទី');
+    }
+
+    // --- OFFLINE CANVAS FALLBACK ---
+    function resizeOfflineCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      offlineCanvas.width = Math.max(1, window.innerWidth * dpr);
+      offlineCanvas.height = Math.max(1, window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function latLngToXY(lat, lng) {
+      return {
+        x: window.innerWidth / 2 + (lng - offlineCenter.lng) * offlineScale,
+        y: window.innerHeight / 2 - (lat - offlineCenter.lat) * offlineScale
+      };
+    }
+
+    function xyToLatLng(x, y) {
+      return {
+        lat: offlineCenter.lat - (y - window.innerHeight / 2) / offlineScale,
+        lng: offlineCenter.lng + (x - window.innerWidth / 2) / offlineScale
+      };
+    }
+
+    offlineCanvas.addEventListener('click', (e) => {
+      const pt = xyToLatLng(e.clientX, e.clientY);
+      setCustomerLocation(pt.lat, pt.lng);
+    });
+
+    function drawOfflinePolyline(coords, color, width, dash = []) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash(dash);
+      coords.forEach((c, idx) => {
+        const p = latLngToXY(c[0], c[1]);
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawOfflineMap() {
+      if (!usingOfflineCanvas) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.fillStyle = '#f3efe6';
+      ctx.fillRect(0, 0, w, h);
+
+      drawOfflinePolyline([[11.72, 104.98], [11.63, 104.94], [11.56, 104.94], [11.49, 105.03], [11.35, 105.12]], '#bfdbfe', 12);
+      drawOfflinePolyline([[11.72, 104.84], [11.62, 104.91], [11.56, 104.94]], '#bfdbfe', 9);
+      drawOfflinePolyline([[11.56, 104.94], [11.48, 104.96], [11.38, 105.01]], '#bfdbfe', 7);
+      drawOfflinePolyline([[11.55, 104.93], [11.52, 104.98], [11.49, 105.08]], '#fcd34d', 4);
+      drawOfflinePolyline([[11.55, 104.92], [11.48, 104.94], [11.36, 104.91]], '#fcd34d', 4);
+      drawOfflinePolyline([[11.56, 104.88], [11.53, 104.76]], '#fcd34d', 4);
+
+      const targetTruck = getTruckById(state.dispatch.assignedTruckId) || (state.customer.active ? getTruckById(state.dispatch.selectedTruckId) : null);
+      if (targetTruck) {
+        drawOfflinePolyline([[targetTruck.lat, targetTruck.lng], [state.customer.lat, state.customer.lng]], state.dispatch.assignedTruckId ? '#10b981' : '#2563eb', 3.5, [8, 6]);
+      }
+
+      const visibleTrucks = state.dispatch.assignedTruckId
+        ? state.trucks.filter(t => t.id === state.dispatch.assignedTruckId)
+        : state.trucks;
+
+      visibleTrucks.forEach(t => {
+        const p = latLngToXY(t.lat, t.lng);
+        ctx.fillStyle = t.id === state.dispatch.assignedTruckId ? '#059669' : '#0f172a';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = '14px sans-serif';
+        ctx.fillText(t.icon, p.x - 8, p.y + 5);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(t.plate, p.x - 28, p.y + 26);
+      });
+
+      const cp = latLngToXY(state.customer.lat, state.customer.lng);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+
+    // =========================================================
+    // 5. LIVE CHAT
+    // =========================================================
+    const QUICK_REPLIES = {
+      customer: [
+        'ខ្ញុំបានផ្ញើរូបភាពស្ថានភាពហើយបង',
+        'ឡានខ្ញុំគាំងកង់ ត្រូវការកង់រុញ',
+        'ឡានក្រឡាប់ ត្រូវការឡានស្ទូចធំ',
+        'ជិតដល់ឬនៅបង?'
+      ],
+      driver: [
+        'សួស្តីបង! សូមថតរូបស្ថានភាពឡានផ្ញើមកផង',
+        'ក្រុមហ៊ុនបានទទួល និងបញ្ជូនឡានទៅហើយបង!',
+        'សូមបើកភ្លើងសញ្ញាអាសន្នផងបង',
+        'ឡានសេវាដល់ទីតាំងហើយបង!'
+      ]
+    };
+
+    function clearUnreadForCurrentRole(shouldSave = true) {
+      let changed = false;
+      if (currentRole === 'customer' && state.chat.unreadForCustomer > 0) { state.chat.unreadForCustomer = 0; changed = true; }
+      if (currentRole === 'driver' && state.chat.unreadForDriver > 0) { state.chat.unreadForDriver = 0; changed = true; }
+      if (changed && shouldSave) saveAndBroadcast();
+    }
+
+    function openChat() {
+      chatOpen = true;
+      document.getElementById('chatBackdrop').classList.remove('hidden');
+      clearUnreadForCurrentRole(true);
+      renderChatHeaderAndQuickReplies();
+      renderChatMessages();
+    }
+
+    function closeChat() {
+      chatOpen = false;
+      document.getElementById('chatBackdrop').classList.add('hidden');
+    }
+
+    function handleChatBackdropClick(e) {
+      if (e.target.id === 'chatBackdrop') closeChat();
+    }
+
+    function renderChatHeaderAndQuickReplies() {
+      const assigned = getTruckById(state.dispatch.assignedTruckId);
+      if (currentRole === 'customer') {
+        document.getElementById('chatAvatar').textContent = assigned ? assigned.icon : '👑';
+        document.getElementById('chatTitle').textContent = assigned ? `ឡាន ${assigned.plate}` : 'ជជែកជាមួយក្រុមហ៊ុន';
+        document.getElementById('chatSubtitle').textContent = assigned ? `${assigned.driverName} • កំពុងបម្រើសេវា` : 'តភ្ជាប់ផ្ទាល់ ២៤ម៉ោង';
+      } else {
+        document.getElementById('chatAvatar').textContent = '👤';
+        const cid = (state.customer.carPlate || '').trim() || (state.customer.phone || '').trim() || 'អតិថិជន';
+        document.getElementById('chatTitle').textContent = cid;
+        document.getElementById('chatSubtitle').textContent = state.customer.problem;
+      }
+
+      const list = QUICK_REPLIES[currentRole] || [];
+      document.getElementById('chatQuickReplies').innerHTML = list
+        .map((txt) => `<button type="button" class="q-chip" onclick="sendChatMessage('${escapeHtml(txt)}')">${escapeHtml(txt)}</button>`)
+        .join('');
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById('chatMessages');
+      const msgs = state.chat.messages || [];
+
+      box.innerHTML = msgs.map((m, idx) => {
+        if (m.sender === 'system') {
+          return `<div class="bubble-wrap sys"><div class="bubble">${escapeHtml(m.text)}</div></div>`;
+        }
+        const isMine = m.sender === currentRole;
+        const locHtml = m.location
+          ? `<div class="chat-loc" onclick="focusMapOnPoint(${m.location.lat}, ${m.location.lng})">
+               <span>📍 ${m.location.lat.toFixed(5)}, ${m.location.lng.toFixed(5)}</span>
+               <span>មើល ↗</span>
+             </div>`
+          : '';
+        const photoHtml = m.photo
+          ? `<img class="chat-img" src="${m.photo}" alt="photo" onclick="openChatPhotoByIdx(${idx})" />`
+          : '';
+
+        return `
+          <div class="bubble-wrap ${isMine ? 'mine' : 'theirs'}">
+            <div class="bubble">
+              ${escapeHtml(m.text || '')}
+              ${photoHtml}
+              ${locHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function openChatPhotoByIdx(idx) {
+      const m = (state.chat.messages || [])[idx];
+      if (m && m.photo) openLightbox(m.photo);
+    }
+
+    function openRequestPhotoByIdx(idx) {
+      const src = (state.customer.photos || [])[idx];
+      if (src) openLightbox(src);
+    }
+
+    function sendChatMessage(text, locationObj = null, photoDataUrl = null) {
+      const clean = (text || '').trim();
+      if (!clean && !locationObj && !photoDataUrl) return;
+
+      state.chat.messages.push({
+        id: 'm-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6),
+        sender: currentRole,
+        text: clean,
+        location: locationObj,
+        photo: photoDataUrl,
+        time: getTimeStr()
+      });
+
+      if (currentRole === 'customer') state.chat.unreadForDriver += 1;
+      else state.chat.unreadForCustomer += 1;
+
+      saveAndBroadcast();
+    }
+
+    function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const txt = input.value.trim();
+      if (!txt) return;
+      input.value = '';
+      sendChatMessage(txt);
+    }
+
+    function sendLocationInChat() {
+      if (currentRole === 'customer') {
+        sendChatMessage('ទីតាំង GPS បច្ចុប្បន្នរបស់ខ្ញុំ', { lat: state.customer.lat, lng: state.customer.lng });
+      } else {
+        const truck = getActiveOrSelectedTruck();
+        sendChatMessage(`ទីតាំងឡានសេវា (${truck.plate})`, { lat: truck.lat, lng: truck.lng });
+      }
+    }
+
+    // =========================================================
+    // 6. CUSTOMER & OWNER ACTIONS
+    // =========================================================
+    function toggleOptionalDetails() {
+      detailsExpanded = !detailsExpanded;
+      const drawer = document.getElementById('optionalDetailsDrawer');
+      const btn = document.getElementById('btnToggleDetails');
+      drawer.classList.toggle('hidden', !detailsExpanded);
+      btn.classList.toggle('active', detailsExpanded);
+      btn.innerHTML = detailsExpanded ? `<span>📝</span><span>បិទព័ត៌មាន ▴</span>` : `<span>📝</span><span>បំពេញព័ត៌មាន ▾</span>`;
+    }
+
+    function cycleSheetHeight() {
+      const sheet = document.getElementById('bottomSheet');
+      const btn = document.getElementById('sheetToggleBtn');
+      if (sheetMode === 'mid') {
+        sheetMode = 'collapsed';
+        sheet.classList.add('collapsed');
+        btn.textContent = 'បើក';
+      } else {
+        sheetMode = 'mid';
+        sheet.classList.remove('collapsed');
+        btn.textContent = 'ផែនទី';
+      }
+      setTimeout(fitAllMarkers, 280);
+    }
+
+    function setRole(role) {
+      currentRole = role;
+      document.getElementById('tabCustomer').classList.toggle('active', role === 'customer');
+      document.getElementById('tabDriver').classList.toggle('active', role === 'driver');
+      document.getElementById('customerPanel').classList.toggle('hidden', role !== 'customer');
+      document.getElementById('driverPanel').classList.toggle('hidden', role !== 'driver');
+
+      if (sheetMode === 'collapsed') cycleSheetHeight();
+      if (chatOpen) {
+        clearUnreadForCurrentRole(true);
+        renderChatHeaderAndQuickReplies();
+        renderChatMessages();
+      }
+      renderUI();
+      fitAllMarkers();
+    }
+
+    function selectService(type) {
+      state.customer.service = type;
+      saveAndBroadcast();
+    }
+
+    function pickIssue(btnEl, problemText) {
+      document.querySelectorAll('#issueChips .prob-pill').forEach(c => c.classList.remove('active'));
+      btnEl.classList.add('active');
+      state.customer.problem = problemText;
+      state.customer.service = (problemText === 'ក្រឡាប់ប៉ាស់ជើងឡើងលើ' || problemText.includes('ស្ទូច')) ? 'crane' : 'tow';
+      state.dispatch.selectedTruckId = pickBestRecommendedTruckId(problemText, false);
+      saveAndBroadcast();
+    }
+
+    function setCustomerLocation(lat, lng) {
+      state.customer.lat = Number(lat.toFixed(6));
+      state.customer.lng = Number(lng.toFixed(6));
+      saveAndBroadcast();
+      showToast('📍 បានកំណត់ទីតាំងថ្មី');
+    }
+
+    function locateCustomerGPS() {
+      if (!navigator.geolocation) return showToast('⚠️ មិនគាំទ្រ GPS');
+      showToast('🛰️ កំពុងចាប់ GPS...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setCustomerLocation(pos.coords.latitude, pos.coords.longitude);
+          if (!usingOfflineCanvas && osmMap) osmMap.setView([pos.coords.latitude, pos.coords.longitude], 15, { animate: true });
+          else { offlineCenter = { lat: pos.coords.latitude, lng: pos.coords.longitude }; drawOfflineMap(); }
+        },
+        () => showToast('⚠️ ចុចលើផែនទីដើម្បីដាក់ទីតាំង'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function sendQuickSOSRequest() {
+      state.customer.quickMode = true;
+      state.customer.problem = 'សំណើបន្ទាន់ (មិនបានបំពេញព័ត៌មាន)';
+      state.customer.carModel = document.getElementById('custCarModel').value.trim();
+      state.customer.carPlate = document.getElementById('custPlate').value.trim();
+      state.customer.phone = document.getElementById('custPhone').value.trim();
+      state.customer.note = document.getElementById('custNote').value.trim();
+      state.customer.active = true;
+
+      stopTruckSimulation();
+      state.dispatch.assignedTruckId = null;
+      state.dispatch.status = 'waiting';
+      state.dispatch.selectedTruckId = pickBestRecommendedTruckId('', true);
+      document.getElementById('waitEditBox').classList.add('hidden');
+
+      const photoCount = (state.customer.photos || []).length;
+      state.chat.messages.push({
+        id: 'sys-qsos-' + Date.now(),
+        sender: 'system',
+        text: `⚡ សំណើបន្ទាន់ (GPS: ${state.customer.lat.toFixed(5)}, ${state.customer.lng.toFixed(5)})${photoCount ? ` • រូបភាព ${photoCount}` : ''}`,
+        time: getTimeStr()
+      });
+      if (photoCount > 0) {
+        state.chat.messages.push({
+          id: 'm-qph-' + Date.now(),
+          sender: 'customer',
+          text: `📸 រូបភាពស្ថានភាព (${photoCount} សន្លឹក)`,
+          photo: state.customer.photos[0],
+          time: getTimeStr()
+        });
+      }
+      state.chat.unreadForDriver += 1;
+
+      saveAndBroadcast();
+      fitAllMarkers();
+      showToast('⚡ បានផ្ញើទីតាំងបន្ទាន់ភ្លាមៗ!');
+    }
+
+    function sendDetailedSOSRequest() {
+      state.customer.quickMode = false;
+      state.customer.carModel = document.getElementById('custCarModel').value.trim();
+      state.customer.carPlate = document.getElementById('custPlate').value.trim();
+      state.customer.phone = document.getElementById('custPhone').value.trim();
+      state.customer.note = document.getElementById('custNote').value.trim();
+      if (!state.customer.problem || state.customer.problem.includes('មិនបានបំពេញព័ត៌មាន')) {
+        const activeChip = document.querySelector('#issueChips .prob-pill.active');
+        state.customer.problem = activeChip ? activeChip.dataset.issue : 'ត្រូវការជំនួយបន្ទាន់';
+      }
+      state.customer.active = true;
+
+      stopTruckSimulation();
+      state.dispatch.assignedTruckId = null;
+      state.dispatch.status = 'waiting';
+      state.dispatch.selectedTruckId = pickBestRecommendedTruckId(state.customer.problem, false);
+      document.getElementById('waitEditBox').classList.add('hidden');
+
+      const srvLabel = state.customer.service === 'crane' ? 'ឡានស្ទូច' : 'ឡានអូស';
+      const extra = [state.customer.carModel, state.customer.carPlate ? `[${state.customer.carPlate}]` : ''].filter(Boolean).join(' ');
+      const photoCount = (state.customer.photos || []).length;
+      state.chat.messages.push({
+        id: 'sys-sos-' + Date.now(),
+        sender: 'system',
+        text: `🆘 សំណើ (${srvLabel}): ${state.customer.problem}${extra ? ' • ' + extra : ''}${photoCount ? ` • រូបភាព ${photoCount}` : ''}`,
+        time: getTimeStr()
+      });
+      if (photoCount > 0) {
+        state.chat.messages.push({
+          id: 'm-sph-' + Date.now(),
+          sender: 'customer',
+          text: `📸 រូបភាពស្ថានភាព (${photoCount} សន្លឹក)`,
+          photo: state.customer.photos[0],
+          time: getTimeStr()
+        });
+      }
+      state.chat.unreadForDriver += 1;
+
+      saveAndBroadcast();
+      fitAllMarkers();
+      showToast('⏳ បានផ្ញើសំណើ! កំពុងរង់ចាំឡានទទួល');
+    }
+
+    function toggleWaitEditBox() {
+      const box = document.getElementById('waitEditBox');
+      const opening = box.classList.contains('hidden');
+      box.classList.toggle('hidden');
+      if (opening) {
+        document.getElementById('editCarModel').value = state.customer.carModel || '';
+        document.getElementById('editPlate').value = state.customer.carPlate || '';
+        document.getElementById('editPhone').value = state.customer.phone || '';
+        document.getElementById('editNote').value = state.customer.note || '';
+      }
+    }
+
+    function saveOptionalInfoWhileWaiting() {
+      state.customer.carModel = document.getElementById('editCarModel').value.trim();
+      state.customer.carPlate = document.getElementById('editPlate').value.trim();
+      state.customer.phone = document.getElementById('editPhone').value.trim();
+      state.customer.note = document.getElementById('editNote').value.trim();
+      document.getElementById('waitEditBox').classList.add('hidden');
+      syncInputsFromState();
+
+      state.chat.messages.push({
+        id: 'sys-upd-' + Date.now(),
+        sender: 'system',
+        text: `✏️ បានបន្ថែមព័ត៌មាន: ${[state.customer.carModel, state.customer.carPlate, state.customer.phone].filter(Boolean).join(' • ') || 'បានអាប់ដេត'}`,
+        time: getTimeStr()
+      });
+      state.chat.unreadForDriver += 1;
+      saveAndBroadcast();
+      showToast('💾 បានរក្សាទុកព័ត៌មាន');
+    }
+
+    function cancelRequest() {
+      stopTruckSimulation();
+      stopRealDriverGPS();
+      state.customer.active = false;
+      state.customer.quickMode = false;
+      state.dispatch.assignedTruckId = null;
+      state.dispatch.status = 'idle';
+      state.trucks.forEach(t => { t.speedKmh = 0; });
+      document.getElementById('waitEditBox').classList.add('hidden');
+      saveAndBroadcast();
+      fitAllMarkers();
+      showToast('បានបោះបង់សំណើ');
+    }
+
+    function sendSMSFallback() {
+      const osmLink = `https://www.openstreetmap.org/?mlat=${state.customer.lat}&mlon=${state.customer.lng}#map=16/${state.customer.lat}/${state.customer.lng}`;
+      const body = `SOS ឡានអូស/ស្ទូច! GPS: ${state.customer.lat},${state.customer.lng} ${osmLink}`;
+      window.location.href = `sms:?body=${encodeURIComponent(body)}`;
+    }
+
+    function openExternalNav() {
+      const truck = getActiveOrSelectedTruck();
+      window.open(`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${truck.lat}%2C${truck.lng}%3B${state.customer.lat}%2C${state.customer.lng}`, '_blank');
+    }
+
+    function selectTruckForDispatch(truckId, fromMap = false) {
+      const truck = getTruckById(truckId);
+      if (!truck) return;
+      state.dispatch.selectedTruckId = truckId;
+      saveAndBroadcast();
+      if (fromMap) showToast(`${truck.icon} បានរើសឡាន ${truck.plate}`);
+    }
+
+    function dispatchSelectedTruck() {
+      if (!state.customer.active) return;
+      const truck = getTruckById(state.dispatch.selectedTruckId);
+      if (!truck) return;
+
+      stopTruckSimulation();
+      stopRealDriverGPS();
+      state.trucks.forEach(t => { t.speedKmh = 0; });
+
+      state.dispatch.assignedTruckId = truck.id;
+      state.dispatch.status = 'enroute';
+      truck.speedKmh = 46;
+
+      state.chat.messages.push({
+        id: 'sys-disp-' + Date.now(),
+        sender: 'system',
+        text: `✅ ក្រុមហ៊ុនបានទទួល! ឡាន ${truck.name} [${truck.plate}] កំពុងចេញដំណើរ`,
+        time: getTimeStr()
+      });
+      state.chat.unreadForCustomer += 1;
+
+      saveAndBroadcast();
+      fitAllMarkers();
+      showToast(`🚚 បានបញ្ជូនឡាន ${truck.plate}`);
+
+      let tick = 0;
+      simTimer = setInterval(() => {
+        const activeTruck = getTruckById(state.dispatch.assignedTruckId);
+        if (!activeTruck || !state.customer.active) { stopTruckSimulation(); return; }
+        tick++;
+        const dLat = state.customer.lat - activeTruck.lat;
+        const dLng = state.customer.lng - activeTruck.lng;
+        const dist = calcDistanceKm(activeTruck.lat, activeTruck.lng, state.customer.lat, state.customer.lng);
+
+        if (dist < 0.06) {
+          activeTruck.lat = state.customer.lat;
+          activeTruck.lng = state.customer.lng;
+          activeTruck.speedKmh = 0;
+          state.dispatch.status = 'arrived';
+          state.chat.messages.push({
+            id: 'sys-arr-' + Date.now(),
+            sender: 'system',
+            text: `🎉 ឡាន [${activeTruck.plate}] បានមកដល់ទីតាំងអតិថិជនហើយ!`,
+            time: getTimeStr()
+          });
+          state.chat.unreadForCustomer += 1;
+          stopTruckSimulation();
+          saveAndBroadcast();
+          showToast(`🎉 ឡាន ${activeTruck.plate} បានមកដល់ហើយ!`);
+          return;
+        }
+
+        activeTruck.lat = Number((activeTruck.lat + dLat * 0.018).toFixed(6));
+        activeTruck.lng = Number((activeTruck.lng + dLng * 0.018).toFixed(6));
+        if (tick % 8 === 0) activeTruck.speedKmh = Math.round(38 + Math.random() * 14);
+        saveAndBroadcast(tick % 5 === 0);
+      }, 120);
+    }
+
+    function stopTruckSimulation() {
+      if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    }
+
+    function stopRealDriverGPS() {
+      if (driverWatchId !== null) {
+        navigator.geolocation.clearWatch(driverWatchId);
+        driverWatchId = null;
+        const btn = document.getElementById('btnRealGPS');
+        if (btn) btn.textContent = '📡 GPS ពិត';
+      }
+    }
+
+    function toggleRealDriverGPS() {
+      const btn = document.getElementById('btnRealGPS');
+      if (driverWatchId !== null) { stopRealDriverGPS(); showToast('បានបិទ Real GPS'); return; }
+      const truck = getTruckById(state.dispatch.assignedTruckId);
+      if (!truck || !navigator.geolocation) return;
+
+      stopTruckSimulation();
+      state.dispatch.status = 'enroute';
+      btn.textContent = '⏹️ បញ្ឈប់';
+      driverWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const activeTruck = getTruckById(state.dispatch.assignedTruckId);
+          if (!activeTruck) return;
+          activeTruck.lat = Number(pos.coords.latitude.toFixed(6));
+          activeTruck.lng = Number(pos.coords.longitude.toFixed(6));
+          activeTruck.speedKmh = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 35;
+          saveAndBroadcast();
+        },
+        () => showToast('⚠️ មិនអាចចាប់ GPS បាន'),
+        { enableHighAccuracy: true }
+      );
+    }
+
+    function resetDemo() {
+      stopTruckSimulation();
+      stopRealDriverGPS();
+      state = createDefaultState();
+      syncInputsFromState();
+      document.getElementById('waitEditBox').classList.add('hidden');
+      saveAndBroadcast();
+      fitAllMarkers();
+      showToast('↻ បានកំណត់ឡើងវិញ');
+    }
+
+    function syncInputsFromState() {
+      document.getElementById('custCarModel').value = state.customer.carModel || '';
+      document.getElementById('custPlate').value = state.customer.carPlate || '';
+      document.getElementById('custPhone').value = state.customer.phone || '';
+      document.getElementById('custNote').value = state.customer.note || '';
+      document.querySelectorAll('#issueChips .prob-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.issue === state.customer.problem);
+      });
+    }
+
+    // =========================================================
+    // 7. RENDER UI
+    // =========================================================
+    function setBadge(id, count) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (count > 0) { el.textContent = count > 9 ? '9+' : count; el.classList.add('show'); }
+      else el.classList.remove('show');
+    }
+
+    function buildPhotoThumbsHtml(photos, allowDelete) {
+      return (photos || []).map((src, i) => `
+        <div class="photo-thumb" onclick="openRequestPhotoByIdx(${i})">
+          <img src="${src}" alt="photo ${i + 1}" />
+          ${allowDelete ? `<button class="photo-remove" type="button" onclick="removeRequestPhoto(${i}, event)">✕</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderUI() {
+      const assignedTruck = getTruckById(state.dispatch.assignedTruckId);
+      const selectedTruck = getTruckById(state.dispatch.selectedTruckId) || state.trucks[0];
+      const photos = state.customer.photos || [];
+
+      document.getElementById('custCoordsText').textContent = `${state.customer.lat.toFixed(5)}, ${state.customer.lng.toFixed(5)}`;
+      document.getElementById('srvTow').classList.toggle('selected', state.customer.service === 'tow');
+      document.getElementById('srvCrane').classList.toggle('selected', state.customer.service === 'crane');
+
+      document.getElementById('photoPillLabel').textContent = photos.length > 0 ? `រូបភាព (${photos.length}/${MAX_REQUEST_PHOTOS})` : 'ថតរូបស្ថានភាព';
+      const custStrip = document.getElementById('custPhotoPreviewStrip');
+      if (photos.length > 0) {
+        custStrip.classList.remove('hidden');
+        custStrip.innerHTML = buildPhotoThumbsHtml(photos, true);
+      } else {
+        custStrip.classList.add('hidden');
+        custStrip.innerHTML = '';
+      }
+
+      const custUnread = state.chat.unreadForCustomer || 0;
+      const drvUnread = state.chat.unreadForDriver || 0;
+      const currentUnread = currentRole === 'customer' ? custUnread : drvUnread;
+      const waitingAlert = (state.customer.active && !assignedTruck && drvUnread === 0) ? 1 : 0;
+
+      setBadge('chatFabBadge', currentUnread);
+      setBadge('custTabBadge', currentRole === 'driver' ? custUnread : 0);
+      setBadge('driverTabBadge', currentRole === 'customer' ? (drvUnread + waitingAlert) : 0);
+      setBadge('waitChatBadge', custUnread);
+      setBadge('trackChatBadge', custUnread);
+      setBadge('drvIdleChatBadge', drvUnread);
+      setBadge('drvActiveChatBadge', drvUnread);
+
+      // Top Floating Banner
+      const floatBox = document.getElementById('floatingEta');
+      if (state.customer.active) {
+        floatBox.classList.remove('hidden');
+        if (!assignedTruck) {
+          document.getElementById('floatStatusIcon').textContent = '⏳';
+          document.getElementById('floatText').innerHTML = `កំពុងរង់ចាំឡានទទួល <span class="sep">•</span> <span class="hi">${escapeHtml(state.customer.quickMode ? 'សំណើរហ័ស' : state.customer.problem)}</span>`;
+        } else {
+          const dist = calcDistanceKm(assignedTruck.lat, assignedTruck.lng, state.customer.lat, state.customer.lng);
+          const eta = Math.max(1, Math.round((dist / 35) * 60));
+          document.getElementById('floatStatusIcon').textContent = state.dispatch.status === 'arrived' ? '🎉' : assignedTruck.icon;
+          document.getElementById('floatText').innerHTML = `${escapeHtml(assignedTruck.plate)} <span class="sep">•</span> ${dist.toFixed(2)} km <span class="sep">•</span> <span class="hi">${state.dispatch.status === 'arrived' ? 'មកដល់ហើយ' : eta + ' នាទី'}</span>`;
+        }
+      } else {
+        floatBox.classList.add('hidden');
+      }
+
+      // Customer View States
+      const custForm = document.getElementById('custFormSection');
+      const custWait = document.getElementById('custWaitingBox');
+      const custTrack = document.getElementById('custTrackingBox');
+
+      if (!state.customer.active) {
+        custForm.classList.remove('hidden');
+        custWait.classList.add('hidden');
+        custTrack.classList.add('hidden');
+      } else if (!assignedTruck) {
+        custForm.classList.add('hidden');
+        custWait.classList.remove('hidden');
+        custTrack.classList.add('hidden');
+
+        const plateVal = (state.customer.carPlate || '').trim();
+        const modelVal = (state.customer.carModel || '').trim();
+        const phoneVal = (state.customer.phone || '').trim();
+
+        document.getElementById('waitingSummary').innerHTML = `
+          <div class="wait-meta-row">
+            <span><strong>ស្ថានភាព:</strong> ${escapeHtml(state.customer.problem)}</span>
+            ${plateVal ? `<span class="plate-tag">${escapeHtml(plateVal)}</span>` : `<span style="font-size:11px; color:var(--ink-secondary);">📍 GPS តែប៉ុណ្ណោះ</span>`}
+          </div>
+          ${(modelVal || phoneVal) ? `
+            <div class="wait-meta-row" style="color:var(--ink-secondary); font-size:11.5px;">
+              <span>${modelVal ? escapeHtml(modelVal) : ''}</span>
+              <span>${phoneVal ? '📞 ' + escapeHtml(phoneVal) : ''}</span>
+            </div>` : ''}
+          ${photos.length > 0 ? `<div class="photo-strip">${buildPhotoThumbsHtml(photos, true)}</div>` : ''}
+        `;
+      } else {
+        custForm.classList.add('hidden');
+        custWait.classList.add('hidden');
+        custTrack.classList.remove('hidden');
+
+        const dist = calcDistanceKm(assignedTruck.lat, assignedTruck.lng, state.customer.lat, state.customer.lng);
+        const eta = Math.max(1, Math.round((dist / 35) * 60));
+        const cleanDriverTel = assignedTruck.driverPhone.replace(/\s+/g, '');
+
+        document.getElementById('custDist').textContent = dist.toFixed(2) + ' km';
+        document.getElementById('custEta').textContent = state.dispatch.status === 'arrived' ? '0 min' : eta + ' min';
+        document.getElementById('custSpeed').textContent = assignedTruck.speedKmh + ' km/h';
+
+        document.getElementById('assignedTruckInfo').innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div class="truck-avatar" style="background:var(--emerald-dark);">${assignedTruck.icon}</div>
+            <div style="min-width:0;">
+              <div style="margin-bottom:2px;"><span class="plate-tag">${escapeHtml(assignedTruck.plate)}</span></div>
+              <div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(assignedTruck.name)} • ${escapeHtml(assignedTruck.driverName)}</div>
+            </div>
+          </div>
+          <a href="tel:${cleanDriverTel}" class="chip-action" style="background:var(--emerald-dark); color:#fff; border:none; text-decoration:none;">📞 តេ</a>
+        `;
+
+        const s1 = document.getElementById('step1');
+        const s2 = document.getElementById('step2');
+        const s3 = document.getElementById('step3');
+        s1.className = 'p-step done';
+
+        if (state.dispatch.status === 'arrived') {
+          s2.className = 'p-step done';
+          s3.className = 'p-step done';
+          document.getElementById('custStatusTitle').textContent = '🎉 ឡានសេវាបានមកដល់ទីតាំងអ្នកហើយ!';
+          document.getElementById('custStatusSub').textContent = `ឡានស្លាកលេខ ${assignedTruck.plate} បានមកដល់ហើយ`;
+        } else {
+          s2.className = 'p-step done';
+          s3.className = 'p-step now';
+          document.getElementById('custStatusTitle').textContent = '🚚 ក្រុមហ៊ុនបានទទួល ហើយឡានកំពុងមករកអ្នក!';
+          document.getElementById('custStatusSub').textContent = `ល្បឿន ${assignedTruck.speedKmh} km/h — តាមដានផ្ទាល់លើផែនទី`;
+        }
+      }
+
+      // Owner View
+      const noJob = document.getElementById('noJobBox');
+      const activeJob = document.getElementById('activeJobBox');
+      const ownerMetrics = document.getElementById('ownerActiveMetrics');
+      const ownerPhotoGal = document.getElementById('ownerPhotoGallery');
+      const ownerPhotoStrip = document.getElementById('ownerPhotoStrip');
+      const pill = document.getElementById('driverStatusPill');
+      const btnDispatch = document.getElementById('btnDispatchTruck');
+      const callLink = document.getElementById('callCustLink');
+      const askChatBtn = document.getElementById('askCustChatBtn');
+
+      pill.textContent = state.dispatch.status.toUpperCase();
+      pill.className = 'state-tag ' + (state.dispatch.status !== 'idle' ? state.dispatch.status : '');
+
+      if (state.customer.active) {
+        noJob.classList.add('hidden');
+        activeJob.classList.remove('hidden');
+
+        const plateVal = (state.customer.carPlate || '').trim();
+        const modelVal = (state.customer.carModel || '').trim();
+        const phoneVal = (state.customer.phone || '').trim();
+        const noteVal = (state.customer.note || '').trim();
+
+        if (phoneVal) {
+          callLink.href = `tel:${phoneVal.replace(/\s+/g, '')}`;
+          callLink.classList.remove('hidden');
+          askChatBtn.classList.add('hidden');
+        } else {
+          callLink.classList.add('hidden');
+          askChatBtn.classList.remove('hidden');
+        }
+
+        document.getElementById('ownerJobHeader').textContent = assignedTruck
+          ? `✅ កំពុងជួយដោយ ${assignedTruck.plate}`
+          : '🚨 សំណើថ្មីកំពុងរង់ចាំ!';
+
+        document.getElementById('jobDetails').innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span class="issue-tag">${escapeHtml(state.customer.problem)}</span>
+            ${plateVal ? `<span class="plate-tag">${escapeHtml(plateVal)}</span>` : ''}
+          </div>
+          ${modelVal ? `<div><strong>រថយន្ត:</strong> ${escapeHtml(modelVal)}</div>` : ''}
+          ${noteVal ? `<div><strong>ចំណាំ:</strong> ${escapeHtml(noteVal)}</div>` : ''}
+          <div style="font-size:11.5px; color:var(--ink-secondary);">📍 ${state.customer.lat.toFixed(5)}, ${state.customer.lng.toFixed(5)}</div>
+        `;
+
+        if (photos.length > 0) {
+          ownerPhotoGal.classList.remove('hidden');
+          ownerPhotoStrip.innerHTML = buildPhotoThumbsHtml(photos, false);
+        } else {
+          ownerPhotoGal.classList.add('hidden');
+          ownerPhotoStrip.innerHTML = '';
+        }
+
+        if (assignedTruck) {
+          ownerMetrics.classList.remove('hidden');
+          const dist = calcDistanceKm(assignedTruck.lat, assignedTruck.lng, state.customer.lat, state.customer.lng);
+          const eta = Math.max(1, Math.round((dist / 35) * 60));
+          document.getElementById('drvDist').textContent = dist.toFixed(2) + ' km';
+          document.getElementById('drvEta').textContent = state.dispatch.status === 'arrived' ? 'Arrived' : eta + ' min';
+          document.getElementById('drvSpeed').textContent = assignedTruck.speedKmh + ' km/h';
+        } else {
+          ownerMetrics.classList.add('hidden');
+        }
+
+        btnDispatch.classList.remove('hidden');
+        btnDispatch.textContent = assignedTruck
+          ? `🔁 បញ្ជូនឡាន ${selectedTruck.plate}`
+          : `✅ ទទួល & បញ្ជូនឡាន ${selectedTruck.plate}`;
+      } else {
+        noJob.classList.remove('hidden');
+        activeJob.classList.add('hidden');
+        ownerPhotoGal.classList.add('hidden');
+        ownerMetrics.classList.add('hidden');
+        btnDispatch.classList.add('hidden');
+      }
+
+      // Render Clean Fleet List
+      const fleetBox = document.getElementById('fleetList');
+      const sortedTrucks = [...state.trucks].map(t => {
+        const d = calcDistanceKm(t.lat, t.lng, state.customer.lat, state.customer.lng);
+        const eta = Math.max(1, Math.round((d / 35) * 60));
+        const isMatch = state.customer.active && !state.customer.quickMode && t.handles.includes(state.customer.problem);
+        return { ...t, dist: d, eta, isMatch };
+      }).sort((a, b) => {
+        if (state.customer.active) {
+          if (a.id === state.dispatch.assignedTruckId) return -1;
+          if (b.id === state.dispatch.assignedTruckId) return 1;
+          if (a.isMatch !== b.isMatch) return a.isMatch ? -1 : 1;
+          return a.dist - b.dist;
+        }
+        return 0;
+      });
+
+      const nearestId = sortedTrucks.length ? sortedTrucks[0].id : null;
+
+      fleetBox.innerHTML = sortedTrucks.map(t => {
+        const isAssigned = t.id === state.dispatch.assignedTruckId;
+        const isSelected = t.id === state.dispatch.selectedTruckId;
+        const cardClass = isAssigned ? 'assigned' : (isSelected ? 'selected' : '');
+        const showNearest = state.customer.active && state.customer.quickMode && !isAssigned && t.id === nearestId;
+
+        return `
+          <div class="truck-row-card ${cardClass}" onclick="selectTruckForDispatch('${t.id}')">
+            <div class="truck-left">
+              <div class="truck-avatar">${t.icon}</div>
+              <div style="min-width:0;">
+                <div class="truck-title">${escapeHtml(t.name)}</div>
+                <div class="truck-sub">${escapeHtml(t.station)} • ${escapeHtml(t.specialty)}</div>
+              </div>
+            </div>
+            <div class="truck-right">
+              <span class="plate-tag">${escapeHtml(t.plate)}</span>
+              <div style="display:flex; align-items:center; gap:5px; font-size:11px;">
+                ${isAssigned ? '<span class="fit-pill" style="background:var(--emerald-dark); color:#fff;">កំពុងជួយ</span>' : ''}
+                ${!isAssigned && t.isMatch ? '<span class="fit-pill">សមស្រប</span>' : ''}
+                ${showNearest ? '<span class="fit-pill">ជិតបំផុត</span>' : ''}
+                ${state.customer.active ? `<strong style="font-family:Inter,sans-serif;">${t.dist.toFixed(1)} km</strong>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Listeners & Boot
+    window.addEventListener('resize', () => {
+      if (usingOfflineCanvas) { resizeOfflineCanvas(); drawOfflineMap(); }
+      else if (osmMap) osmMap.invalidateSize();
+    });
+    window.addEventListener('offline', () => enableOfflineMap('📴 បើក Offline Map'));
+    window.addEventListener('online', () => { if (usingOfflineCanvas && osmMap) applyTileProvider(0, true); });
+
+    loadSavedState();
+    syncInputsFromState();
+    initMap();
+    renderUI();
+  </script>
+</body>
+</html>
